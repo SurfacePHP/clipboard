@@ -90,7 +90,13 @@ fn call(operation: &str, payload: &Value) -> ResultValue {
             None
         };
         let owner = temporary.as_ref().map_or(active, |window| window.0);
-        if OpenClipboard(owner) == 0 {
+        let opened = (0..6).any(|attempt| {
+            if attempt > 0 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            OpenClipboard(owner) != 0
+        });
+        if !opened {
             return Err("Cannot open clipboard".into());
         }
         let _clipboard = Clipboard;
@@ -99,7 +105,14 @@ fn call(operation: &str, payload: &Value) -> ResultValue {
                 if IsClipboardFormatAvailable(CF_UNICODETEXT) == 0 {
                     return Ok(Value::Null);
                 }
-                let handle = GetClipboardData(CF_UNICODETEXT);
+                let mut handle = GetClipboardData(CF_UNICODETEXT);
+                for _ in 0..5 {
+                    if !handle.is_null() {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    handle = GetClipboardData(CF_UNICODETEXT);
+                }
                 if handle.is_null() {
                     return Err("Cannot read clipboard".into());
                 }
