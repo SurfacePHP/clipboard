@@ -5,6 +5,10 @@
 <p align="center"><strong>Copy and paste plain text through the system clipboard.</strong></p>
 
 <p align="center">
+  <a href="https://packagist.org/packages/surfacephp/clipboard"><img alt="Packagist downloads" src="https://img.shields.io/packagist/dt/surfacephp/clipboard?style=flat-square&amp;logo=packagist"></a>
+</p>
+
+<p align="center">
   <a href="#installation">Installation</a> ·
   <a href="#usage">Usage</a> ·
   <a href="src/Clipboard.php">PHP API</a> ·
