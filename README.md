@@ -1,20 +1,41 @@
-# SurfacePHP Clipboard
+<p align="center">
+  <a href="https://github.com/SurfacePHP/surface"><img src="docs/banner.svg" alt="SurfacePHP Clipboard" width="100%"></a>
+</p>
 
-MIT-licensed, optional Android clipboard text plugin.
+<p align="center"><strong>Copy and paste plain text through the system clipboard.</strong></p>
+
+<p align="center">
+  <a href="#installation">Installation</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="src/Clipboard.php">PHP API</a> ·
+  <a href="https://github.com/SurfacePHP/surface/blob/main/docs/plugins.md">Plugin guide</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
+
+## Installation
 
 ```sh
 composer require surfacephp/clipboard
 ```
 
+Rebuild your app. [Platform support](https://github.com/SurfacePHP/surface/blob/main/docs/plugin-platforms.md)
+
+## Usage
+
+In a Paste button handler, handle an empty clipboard:
+
 ```php
 use Surface\Clipboard\Clipboard;
 
-$copy = Clipboard::writeText('Hello');
-// In a separate Paste button handler:
-Clipboard::readText()->then(function (?string $text) {
-    // Update the application with the pasted text.
+Clipboard::readText()->then(function (?string $text): void {
+    echo $text ?? 'No text to paste';
 });
 ```
+
+<details>
+<summary>API notes and limitations</summary>
+
+Use `Clipboard::writeText('Hello')` in a Copy button handler.
 
 Call these methods only in response to explicit user actions, such as Copy
 and Paste buttons. Each returns a `Surface\NativeRequest`; use `then()` for
@@ -26,5 +47,6 @@ access is restricted. This plugin never polls the system clipboard, coerces
 URI content, or reads in the background.
 
 Android API 33+ is supported through `ClipboardManager` without additional
-permissions. The Composer metadata enables native source packaging. Desktop
-and Apple platforms are currently unsupported.
+permissions. The Composer metadata enables native source packaging.
+
+</details>
