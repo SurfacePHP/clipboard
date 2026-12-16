@@ -41,12 +41,18 @@ pub unsafe extern "C" fn surface_plugin_free(response: *mut c_char) {
 }
 
 use windows_sys::Win32::{
-    Foundation::{GlobalFree, HWND},
+    Foundation::{GlobalFree, HGLOBAL, HWND},
     System::{DataExchange::*, Memory::*},
     UI::Input::KeyboardAndMouse::GetActiveWindow,
     UI::WindowsAndMessaging::{CreateWindowExW, DestroyWindow, HWND_MESSAGE},
 };
 const CF_UNICODETEXT: u32 = 13;
+struct LockedMemory(HGLOBAL);
+impl Drop for LockedMemory {
+    fn drop(&mut self) {
+        unsafe { GlobalUnlock(self.0) };
+    }
+}
 struct OwnerWindow(HWND);
 impl Drop for OwnerWindow {
     fn drop(&mut self) {
@@ -116,16 +122,25 @@ fn call(operation: &str, payload: &Value) -> ResultValue {
                 if handle.is_null() {
                     return Err("Cannot read clipboard".into());
                 }
+                let size = GlobalSize(handle);
+                if size < 2 || size > isize::MAX as usize || size % 2 != 0 {
+                    return Err("Invalid clipboard allocation".into());
+                }
                 let data = GlobalLock(handle).cast::<u16>();
                 if data.is_null() {
                     return Err("Cannot lock clipboard data".into());
                 }
-                let units = std::slice::from_raw_parts(data, GlobalSize(handle) / 2);
+                let _lock = LockedMemory(handle);
+                if !data.is_aligned() {
+                    return Err("Unaligned clipboard text".into());
+                }
+                // The open clipboard owns the allocation. Keep it locked until
+                // the bounded UTF-16 slice has been converted to owned text.
+                let units = std::slice::from_raw_parts(data, size / 2);
                 let text = units
                     .iter()
                     .position(|&c| c == 0)
                     .map(|end| String::from_utf16_lossy(&units[..end]));
-                GlobalUnlock(handle);
                 text.map(|s| json!(s))
                     .ok_or_else(|| "Invalid clipboard text".into())
             }
@@ -135,7 +150,7 @@ fn call(operation: &str, payload: &Value) -> ResultValue {
                     return Err("Clipboard text cannot contain NUL".into());
                 }
                 let units: Vec<u16> = text.encode_utf16().chain(Some(0)).collect();
-                let handle = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2);
+                let handle = GlobalAlloc(GMEM_MOVEABLE, std::mem::size_of_val(units.as_slice()));
                 if handle.is_null() {
                     return Err("Cannot allocate clipboard data".into());
                 }
